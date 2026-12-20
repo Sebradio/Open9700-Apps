@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>IC-9700 Digital Apps by F4JGF — Installation carte SD</title>
+<title>IC-9700 Digital Apps v1.1 by F4JGF — Installation carte SD</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -67,7 +67,7 @@
     font-size: 0.9rem;
     flex-shrink: 0;
   }
-  .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   button, a.btn {
     appearance: none;
     border: none;
@@ -86,7 +86,7 @@
   button:hover, a.btn:hover { opacity: 0.92; }
   .btn-primary { background: var(--accent); color: #082f49; }
   .btn-green { background: var(--green); color: #052e16; }
-  .btn-sec { background: #334155; color: var(--text); font-weight: 600; font-size: 0.9rem; padding: 9px 14px; }
+  .btn-sec { background: #334155; color: var(--text); font-weight: 600; font-size: 0.86rem; padding: 8px 12px; }
   .status {
     margin-top: 12px;
     padding: 10px 12px;
@@ -102,14 +102,28 @@
   .status.ok { border-color: var(--green); color: #bbf7d0; }
   .status.err { border-color: var(--red); color: #fecaca; }
   .note {
-    background: rgba(245, 158, 11, 0.1);
-    border: 1px solid rgba(245, 158, 11, 0.4);
+    background: rgba(34, 197, 94, 0.1);
+    border: 1px solid rgba(34, 197, 94, 0.4);
     border-radius: 10px;
     padding: 12px 14px;
     font-size: 0.9rem;
-    color: #fde68a;
+    color: #bbf7d0;
     margin-bottom: 18px;
   }
+  .modes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+    margin: 10px 0 4px;
+  }
+  .mode-pill {
+    background: #0b1220;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.85rem;
+  }
+  .mode-pill strong { color: var(--accent); display: block; }
   ol.guide { margin: 8px 0 0; padding-left: 20px; }
   ol.guide li { margin-bottom: 6px; }
   code {
@@ -121,7 +135,7 @@
   }
   textarea {
     width: 100%;
-    min-height: 170px;
+    min-height: 150px;
     margin-top: 12px;
     background: #0b1220;
     color: #e2e8f0;
@@ -143,43 +157,54 @@
 <body>
 <div class="wrap">
   <header>
-    <div class="badge">IC-9700 E 1.50 · Firmware SQ6EMM 20261119v14 · 100 % Carte SD</div>
+    <div class="badge">v1.1 · IC-9700 E 1.50 · Firmware SQ6EMM 20261119v14 · 100 % Carte SD</div>
     <h1>IC-9700 Digital Apps <span style="color:var(--accent)">by F4JGF</span></h1>
-    <p>Tests DMR &amp; diagnostic audio 48 kHz — aucun flashage du poste, uniquement sur carte SD.</p>
+    <p>Réception DMR, NXDN, C4FM (YSF) et P25 avec voix sur le haut-parleur du poste — zéro flashage.</p>
   </header>
 
   <div class="note">
-    <strong>Zéro risque pour le poste :</strong> cette page ne touche pas au firmware interne de l'IC-9700.
-    Elle ajoute uniquement <code>DVTEST.APP</code>, <code>DMR.APP</code> et <code>DMR.CFG</code> dans <code>\IC-9700\Apps\</code> sans modifier vos fichiers SQ6EMM existants.
+    <strong>Nouveautés v1.1 (calibré sur votre vrai IC-9700 !) :</strong>
+    correction de <code>DMR.APP: too big</code> (buffers déplacés dans le heap 244 Ko),
+    démodulateur FI calibré sur <strong>6 kHz @ 24 kHz</strong> (mesuré sur <code>DVRAW.BIN</code>),
+    voix AMBE+2 / IMBE vers le haut-parleur interne (<code>SSIF3_TX</code> validé),
+    et ajout de <strong>NXDN</strong>, <strong>C4FM (YSF)</strong> et <strong>P25</strong> !
   </div>
 
   <!-- ETAPE 1 : INSTALLATION CARTE SD -->
   <div class="card">
-    <h2><span class="step-num">1</span> Installer les fichiers sur la carte SD</h2>
-    <p style="margin:0;color:var(--muted);">
-      Insérez la carte SD de l'IC-9700 dans votre PC, puis cliquez sur le bouton bleu ci-dessous et sélectionnez la carte SD (ou le dossier <code>IC-9700\Apps</code>).
+    <h2><span class="step-num">1</span> Installer le pack v1.1 sur la carte SD</h2>
+    <div class="modes">
+      <div class="mode-pill"><strong>DMR.APP</strong>4FSK + AMBE+2<br>CC / TS / TG / SRC</div>
+      <div class="mode-pill"><strong>NXDN.APP</strong>NXDN48 / 96 + AMBE+2<br>RAN / TG / SRC</div>
+      <div class="mode-pill"><strong>YSF.APP (C4FM)</strong>Yaesu Fusion + AMBE+2<br>Indicatif / DG-ID</div>
+      <div class="mode-pill"><strong>P25.APP</strong>P25 Ph1 + IMBE<br>NAC / TG / SRC</div>
+    </div>
+    <p style="margin:10px 0 0;color:var(--muted);font-size:0.9rem;">
+      Insérez la carte SD de l'IC-9700 dans votre PC, cliquez sur le bouton bleu et choisissez la carte SD (copie automatique dans <code>\IC-9700\Apps\</code> sans toucher aux fichiers SQ6EMM).
     </p>
     <div class="btn-row">
-      <button class="btn-primary" id="btnInstallSD">💾 Installer sur ma carte SD (1 clic)</button>
-      <a class="btn btn-sec" href="apps/IC9700-DigitalApps-F4JGF.zip" download>📦 Télécharger le ZIP (copie manuelle)</a>
+      <button class="btn-primary" id="btnInstallSD">💾 Installer le pack v1.1 sur ma carte SD (1 clic)</button>
+      <a class="btn btn-sec" href="apps/IC9700-DigitalApps-F4JGF.zip" download>📦 Télécharger le ZIP v1.1</a>
     </div>
     <div class="btn-row" style="margin-top:8px;">
-      <a class="btn btn-sec" href="apps/DVTEST.APP" download>DVTEST.APP</a>
       <a class="btn btn-sec" href="apps/DMR.APP" download>DMR.APP</a>
-      <a class="btn btn-sec" href="apps/DMR.CFG" download>DMR.CFG</a>
+      <a class="btn btn-sec" href="apps/NXDN.APP" download>NXDN.APP</a>
+      <a class="btn btn-sec" href="apps/YSF.APP" download>YSF.APP</a>
+      <a class="btn btn-sec" href="apps/P25.APP" download>P25.APP</a>
+      <a class="btn btn-sec" href="apps/DVTEST.APP" download>DVTEST.APP</a>
     </div>
     <div id="installStatus" class="status"></div>
   </div>
 
-  <!-- ETAPE 2 : TEST SUR L'IC-9700 -->
+  <!-- ETAPE 2 : UTILISATION SUR L'IC-9700 -->
   <div class="card">
-    <h2><span class="step-num">2</span> Faire le test sur l'IC-9700</h2>
+    <h2><span class="step-num">2</span> Tester sur l'IC-9700</h2>
     <ol class="guide">
-      <li>Remettez la carte SD dans l'IC-9700 et allumez le poste.</li>
-      <li>Dans <strong>MENU › SET › Connectors › LAN AF/IF Output</strong>, sélectionnez <strong><code>IF</code></strong> (et coupez le <strong>NR</strong>).</li>
-      <li>Calez-vous en mode <strong>FM</strong> sur un relais <strong>DMR</strong> actif (ou une fréquence VHF/UHF).</li>
-      <li>Ouvrez <strong>MENU › SET › Apps › <code>DVTEST</code></strong> : attendez ~3 secondes (écoutez si un petit bip sort du haut-parleur), puis appuyez sur <strong>EXIT</strong> quand <code>OK! DVTEST.LOG enregistre</code> s'affiche.</li>
-      <li>Optionnel : lancez <strong>MENU › SET › Apps › <code>DMR</code></strong> sur un relais DMR actif et observez les compteurs <code>DMA</code>, <code>SYNC</code>, <code>VOIX</code>.</li>
+      <li>Remettez la carte SD dans l'IC-9700 et redémarrez le poste (power-cycle).</li>
+      <li>Vérifiez <strong>MENU › SET › Connectors › LAN AF/IF Output = <code>IF</code></strong> et <strong>NR = OFF</strong>.</li>
+      <li>Mettez le poste en mode <strong>FM</strong> sur un relais ou signal actif (DMR, C4FM/YSF, NXDN ou P25). <em>(Astuce : baissez le volume AF ou fermez le squelch FM si le souffle FM gêne, la voix numérique passe directement par le canal lecture vocale du poste.)</em></li>
+      <li>Lancez l'application souhaitée dans <strong>MENU › SET › Apps › <code>DMR</code> / <code>NXDN</code> / <code>C4FM</code> / <code>P25</code></strong> (ou via le bouton mode RTTY).</li>
+      <li>Si en DMR les compteurs <code>DMA</code> et <code>PK</code> bougent mais <code>SYNC</code> reste à 0 sur un signal fort, essayez <code>invert=1</code> dans <code>\IC-9700\Apps\DMR.CFG</code>.</li>
     </ol>
   </div>
 
@@ -187,7 +212,7 @@
   <div class="card">
     <h2><span class="step-num">3</span> Récupérer le fichier retour (<code>DVTEST.LOG</code>)</h2>
     <p style="margin:0;color:var(--muted);">
-      Remettez la carte SD dans votre PC, cliquez sur le bouton vert pour lire automatiquement <code>DVTEST.LOG</code>, puis copiez ou envoyez le texte à F4JGF.
+      En cas de besoin de diagnostic, vous pouvez relire <code>DVTEST.LOG</code> depuis la carte SD en 1 clic.
     </p>
     <div class="btn-row">
       <button class="btn-green" id="btnReadSD">📄 Lire DVTEST.LOG depuis la carte SD</button>
@@ -202,13 +227,10 @@
       <button class="btn-primary" id="btnCopy" disabled>📋 Copier le rapport</button>
       <button class="btn-sec" id="btnSaveLog" disabled>⬇️ Télécharger DVTEST.LOG</button>
     </div>
-    <p style="margin:10px 0 0;color:var(--muted);font-size:0.85rem;">
-      Note : si le fichier <code>\IC-9700\Apps\DVRAW.BIN</code> (16 Ko) a aussi été créé sur la carte SD, vous pouvez également le joindre — il contient 85 ms d'audio brut 48 kHz pour le calibrage.
-    </p>
   </div>
 
   <footer>
-    Projet expérimental radioamateur indépendant (non affilié à Icom) · Basé sur l'API ICAP (SQ6EMM) et les décodeurs DMR/AMBE Open705 (VA3BPF).
+    IC-9700 Digital Apps v1.1 by F4JGF · Projet radioamateur indépendant (non affilié à Icom) · D-STAR déjà natif sur l'IC-9700.
   </footer>
 </div>
 
@@ -216,10 +238,14 @@
 const FILES = [
   { name: 'DVTEST.APP', url: 'apps/DVTEST.APP' },
   { name: 'DMR.APP',    url: 'apps/DMR.APP' },
-  { name: 'DMR.CFG',    url: 'apps/DMR.CFG' }
+  { name: 'DMR.CFG',    url: 'apps/DMR.CFG' },
+  { name: 'NXDN.APP',   url: 'apps/NXDN.APP' },
+  { name: 'NXDN.CFG',   url: 'apps/NXDN.CFG' },
+  { name: 'YSF.APP',    url: 'apps/YSF.APP' },
+  { name: 'YSF.CFG',    url: 'apps/YSF.CFG' },
+  { name: 'P25.APP',    url: 'apps/P25.APP' },
+  { name: 'P25.CFG',    url: 'apps/P25.CFG' }
 ];
-
-let lastSdHandle = null;
 
 function setStatus(id, msg, kind) {
   const el = document.getElementById(id);
@@ -228,13 +254,10 @@ function setStatus(id, msg, kind) {
 }
 
 async function resolveAppsDir(rootHandle, createIfMissing) {
-  // If the user already selected the "Apps" folder directly
   if (rootHandle.name.toUpperCase() === 'APPS') return rootHandle;
-  // If the user selected "IC-9700"
   if (rootHandle.name.toUpperCase() === 'IC-9700') {
     return await rootHandle.getDirectoryHandle('Apps', { create: createIfMissing });
   }
-  // Otherwise assume SD card root -> IC-9700/Apps
   const ic = await rootHandle.getDirectoryHandle('IC-9700', { create: createIfMissing });
   return await ic.getDirectoryHandle('Apps', { create: createIfMissing });
 }
@@ -242,17 +265,15 @@ async function resolveAppsDir(rootHandle, createIfMissing) {
 document.getElementById('btnInstallSD').addEventListener('click', async () => {
   if (!window.showDirectoryPicker) {
     setStatus('installStatus',
-      'Votre navigateur ne supporte pas la copie directe sur carte SD (utilisez Chrome ou Edge), ' +
-      'ou cliquez sur "Télécharger le ZIP" et copiez les 3 fichiers dans \\IC-9700\\Apps\\.', 'err');
+      'Utilisez Chrome ou Edge pour la copie directe, ou cliquez sur "Télécharger le ZIP v1.1" et copiez son contenu dans \\IC-9700\\Apps\\.', 'err');
     return;
   }
   try {
     setStatus('installStatus', 'Sélectionnez la carte SD de votre IC-9700...', '');
     const dir = await window.showDirectoryPicker({ mode: 'readwrite' });
-    lastSdHandle = dir;
     const appsDir = await resolveAppsDir(dir, true);
 
-    let log = 'Installation dans \\IC-9700\\Apps\\ :\n';
+    let log = 'Installation pack v1.1 dans \\IC-9700\\Apps\\ :\n';
     for (const f of FILES) {
       const resp = await fetch(f.url, { cache: 'no-store' });
       if (!resp.ok) throw new Error('Impossible de charger ' + f.name + ' (HTTP ' + resp.status + ')');
@@ -261,9 +282,9 @@ document.getElementById('btnInstallSD').addEventListener('click', async () => {
       const w = await fh.createWritable();
       await w.write(data);
       await w.close();
-      log += '  OK  ' + f.name + ' (' + data.byteLength + ' octets)\n';
+      log += '  OK  ' + f.name.padEnd(12, ' ') + ' (' + data.byteLength + ' octets)\n';
     }
-    log += '\nTerminé ! Éjectez proprement la carte SD et insérez-la dans l\'IC-9700.';
+    log += '\nTerminé ! Éjectez la carte SD, insérez-la dans l\'IC-9700 et redémarrez le poste.';
     setStatus('installStatus', log, 'ok');
   } catch (e) {
     if (e.name === 'AbortError') return;
@@ -276,7 +297,7 @@ function showLogText(text, sourceName) {
   box.value = text;
   document.getElementById('btnCopy').disabled = !text;
   document.getElementById('btnSaveLog').disabled = !text;
-  setStatus('readStatus', 'Rapport chargé depuis ' + sourceName + ' (' + text.length + ' caractères). Vous pouvez cliquer sur "Copier le rapport" pour l\'envoyer.', 'ok');
+  setStatus('readStatus', 'Rapport chargé depuis ' + sourceName + ' (' + text.length + ' caractères).', 'ok');
 }
 
 document.getElementById('btnReadSD').addEventListener('click', async () => {
@@ -286,23 +307,20 @@ document.getElementById('btnReadSD').addEventListener('click', async () => {
   }
   try {
     const dir = await window.showDirectoryPicker({ mode: 'read' });
-    lastSdHandle = dir;
     const appsDir = await resolveAppsDir(dir, false);
     const fh = await appsDir.getFileHandle('DVTEST.LOG');
     const file = await fh.getFile();
-    const text = await file.text();
-    showLogText(text, '\\IC-9700\\Apps\\DVTEST.LOG');
+    showLogText(await file.text(), '\\IC-9700\\Apps\\DVTEST.LOG');
   } catch (e) {
     if (e.name === 'AbortError') return;
-    setStatus('readStatus', 'DVTEST.LOG introuvable : ' + e.message + '\nVérifiez que DVTEST a bien été lancé sur l\'IC-9700.', 'err');
+    setStatus('readStatus', 'DVTEST.LOG introuvable : ' + e.message, 'err');
   }
 });
 
 document.getElementById('fileInput').addEventListener('change', async (ev) => {
   const file = ev.target.files[0];
   if (!file) return;
-  const text = await file.text();
-  showLogText(text, file.name);
+  showLogText(await file.text(), file.name);
 });
 
 document.getElementById('btnCopy').addEventListener('click', async () => {
@@ -310,11 +328,11 @@ document.getElementById('btnCopy').addEventListener('click', async () => {
   if (!text) return;
   try {
     await navigator.clipboard.writeText(text);
-    setStatus('readStatus', 'Rapport copié dans le presse-papiers ! Collez-le simplement dans un message.', 'ok');
+    setStatus('readStatus', 'Rapport copié dans le presse-papiers !', 'ok');
   } catch {
     document.getElementById('logBox').select();
     document.execCommand('copy');
-    setStatus('readStatus', 'Rapport sélectionné et copié.', 'ok');
+    setStatus('readStatus', 'Rapport copié.', 'ok');
   }
 });
 

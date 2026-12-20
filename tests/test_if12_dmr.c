@@ -107,8 +107,9 @@ int main(void) {
     assert(abs(a45 - 8192) < 100);
     assert(a90 == 16384);
 
-    /* Synthesize 4 consecutive DMR BS Voice bursts modulated on a 12 kHz IF @ 48 kHz!
-     * 10 samples/symbol at 48 kHz = 4800 sym/s.
+    /* Synthesize 4 consecutive DMR BS Voice bursts modulated on a 6 kHz IF @ 24 kHz
+     * (exact IC-9700 LAN AF/IF = IF format verified from DVRAW.BIN!).
+     * 5 samples/symbol at 24 kHz = 4800 sym/s.
      * Deviation: +-1944 Hz for +-3 symbols => 648 Hz per unit symbol. */
     uint8_t burst[DMR_BURST_BYTES];
     make_voice_burst(burst);
@@ -116,44 +117,44 @@ int main(void) {
     g_sym_pos = 0;
 
     int total_syms = 144 * 4;
-    int total_48k  = total_syms * 10;
-    int16_t *if48  = (int16_t *)calloc((size_t)total_48k, sizeof(int16_t));
-    assert(if48 != NULL);
+    int total_24k  = total_syms * 5;
+    int16_t *if24  = (int16_t *)calloc((size_t)total_24k, sizeof(int16_t));
+    assert(if24 != NULL);
 
     struct txmod tm;
-    assert(txmod_rrc(&tm, 48000, 4800, 0.2f, 648.0f) == 0);
+    assert(txmod_rrc(&tm, 24000, 4800, 0.2f, 648.0f) == 0);
 
     double phase = 0.0;
     const double two_pi = 6.28318530717958647692;
-    for (int idx = 0; idx < total_48k; idx++) {
+    for (int idx = 0; idx < total_24k; idx++) {
         double dev_hz = (double)txmod_sample(&tm, next_dmr_sym);
-        double f_inst = 12000.0 + dev_hz;
-        phase += two_pi * f_inst / 48000.0;
+        double f_inst = 6000.0 + dev_hz;
+        phase += two_pi * f_inst / 24000.0;
         if (phase > two_pi) phase -= two_pi;
-        if48[idx] = (int16_t)(18000.0 * cos(phase));
+        if24[idx] = (int16_t)(15000.0 * cos(phase));
     }
 
-    /* Run exact IC-9700 pipeline: 72-sample blocks @ 48 kHz -> if12_demod -> dmr_demod -> ambe_dec */
-    if12_demod_t ifd;
-    if12_demod_init(&ifd, 0);
+    /* Run exact IC-9700 v1.1 pipeline: 36-sample blocks @ 24 kHz -> if6_demod -> dmr_demod -> ambe_dec */
+    if6_demod_t ifd;
+    if6_demod_init(&ifd, 0);
     dmr_demod demod;
     ambe_dec_init(&g_ambe);
     dmr_demod_init(&demod, on_burst, NULL);
 
-    for (int p = 0; p + 72 <= total_48k; p += 72) {
+    for (int p = 0; p + 36 <= total_24k; p += 36) {
         int16_t disc24[36];
-        if12_demod_block72(&ifd, &if48[p], disc24);
+        if6_demod_block36(&ifd, &if24[p], disc24);
         dmr_demod_samples(&demod, disc24, 36);
     }
 
     printf("DMR demod stats: syncs=%u bursts=%u got_voice=%d pcm_nonzero=%d\n",
            demod.syncs, demod.bursts, got_voice, pcm_nonzero);
-    free(if48);
+    free(if24);
 
     assert(demod.syncs >= 1);
     assert(demod.bursts >= 3);
     assert(got_voice >= 9);
     assert(pcm_nonzero == 1);
-    printf("PASS: 12 kHz IF @ 48 kHz -> FM disc -> DMR 4FSK -> AMBE+2 OK!\n");
+    printf("PASS: 6 kHz IF @ 24 kHz -> FM disc -> DMR 4FSK -> AMBE+2 OK!\n");
     return 0;
 }

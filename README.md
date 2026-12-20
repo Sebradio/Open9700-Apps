@@ -2,18 +2,23 @@
 
 Applications `.APP` (format **ICAP ABI 3**) pour **Icom IC-9700 (E 1.50)** équipé du firmware custom **[SQ6EMM `20261119v14`](https://github.com/sq6emm/icom-custom-firmware)**.
 
-- **100 % sur carte SD (`\IC-9700\Apps\`)** : aucun flashage supplémentaire du poste, aucun fichier propriétaire Icom distribué.
-- **Interface Web simple (`docs/index.html`)** : installe les fichiers sur la carte SD en 1 clic et récupère le rapport retour `DVTEST.LOG`.
+- **100 % sur carte SD (`\IC-9700\Apps\`)** : aucun flashage du poste, aucun fichier propriétaire Icom distribué.
+- **Interface Web 1-clic :** https://sebradio.github.io/Open9700-Apps/
+- **Chaîne audio validée sur matériel réel** : FI brute **6 kHz @ 24 kHz** sur `SSIF3_RX` (`LAN AF/IF Output = IF`) + sortie voix PCM **8 kHz** audible sur le haut-parleur interne (`SSIF3_TX`), buffers placés dans `icap_heap()` (244 Ko libres).
 
-## Applications incluses (v1.0 — Phase de validation terrain)
+## Pack `v1.1` inclus
 
-| Fichier | Rôle |
-|---|---|
-| `DVTEST.APP` | Diagnostic audio 48 kHz (`SSIF0/1/3/4/5`), test bip haut-parleur (`SSIF3 TX`), écriture de `DVTEST.LOG` et capture 85 ms `DVRAW.BIN`. |
-| `DMR.APP` | Récepteur **DMR 4FSK + vocodeur AMBE+2** depuis la FI 12 kHz @ 48 kHz (`LAN AF/IF Output = IF`), voix vers haut-parleur (`SSIF3 TX`) + affichage CC / TS / TG / SRC. |
-| `DMR.CFG` | Paramètres modifiables sans recompiler (`ssif=`, `chan=`, `mode=`, `invert=`, `slot=`, `audio=`). |
+| Fichier | Mode | Vocodeur | Affichage |
+|---|---|---|---|
+| `DMR.APP` + `DMR.CFG` | **DMR** (4FSK, TS1/TS2) | AMBE+2 (8 kHz HP) | CC / TS / TG / PRIV / SRC |
+| `NXDN.APP` + `NXDN.CFG` | **NXDN48 & NXDN96** | AMBE+2 (8 kHz HP) | RAN / TG / PRIV / SRC |
+| `YSF.APP` + `YSF.CFG` | **C4FM / YSF** (V/D 1 & 2) | AMBE+2 (8 kHz HP) | Indicatif SRC / DST / DG-ID |
+| `P25.APP` + `P25.CFG` | **P25 Phase 1** (C4FM) | IMBE (8 kHz HP) | NAC / TG / SRC |
+| `DVTEST.APP` | Diagnostic audio & HP | Bip 1 kHz | Génère `DVTEST.LOG` + `DVRAW.BIN` |
 
-*(Prochaines déclinaisons prévues après validation de `DVTEST.LOG` : `NXDN.APP`, `YSF.APP`, `P25.APP`, `M17.APP`. D-STAR est déjà natif sur l'IC-9700.)*
+*Notes :*
+- **D-STAR** est déjà natif sur l'IC-9700.
+- **TETRA** (canal 25 kHz, 18 ksym/s) n'est pas compatible avec le flux `LAN AF/IF` de l'IC-9700 limité à 24 kHz (bande passante max ±6 kHz autour de 6 kHz).
 
 ## Compilation & tests hôte (Linux / WSL)
 
@@ -25,16 +30,6 @@ gcc -O2 -Isrc/common -Isrc/dmr tests/test_if12_dmr.c \
   src/dmr/ambe_parms.c src/dmr/ambe_tables.c src/dmr/ambe_dstar_tables.c \
   src/dmr/vmath.c -lm -o build/test_if12_dmr && ./build/test_if12_dmr
 ```
-
-## Publication GitHub Pages
-
-1. Créez un dépôt vide sur GitHub (ex. `Sebradio/Open9700-Apps`).
-2. Poussez ce dépôt :
-   ```sh
-   git remote add origin https://github.com/Sebradio/Open9700-Apps.git
-   git push -u origin main
-   ```
-3. Dans **Settings › Pages**, sélectionnez **Branch: `main`**, dossier **`/docs`** → la page d'installation sera immédiatement en ligne sur `https://sebradio.github.io/Open9700-Apps/`.
 
 ## Crédits & Licences
 
