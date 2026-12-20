@@ -1,7 +1,7 @@
 /*
- * p25_app.c - APCO P25 Phase 1 (C4FM) + IMBE Voice Receiver ICAP App v1.1 for IC-9700
+ * p25_app.c - APCO P25 Phase 1 (C4FM) + IMBE Voice Receiver ICAP App v1.2 for IC-9700
  *
- * Verified 6 kHz IF @ 24 kHz (SSIF3_RX) -> p25_demod (auto-polarity) -> p25_rx -> IMBE -> SSIF3_TX HP.
+ * Zero-drop ISR ring tap on SSIF3_RX (0x200E72A0) + 6 kHz IF @ 24 kHz -> p25_demod -> p25_rx -> IMBE -> HP.
  *
  * SPDX-License-Identifier: MIT
  */
@@ -13,18 +13,20 @@
 #include "imbe.h"
 
 typedef struct {
-    p25_demod     demod;
-    p25_rx        rx;
-    imbe_decoder  imbe;
-    if6_demod_t   if6;
-    dv_pcm_fifo_t pcm;
-    dv_cfg_t      cfg;
-    uint32_t      frames, voice_frames;
-    uint16_t      nac, tgid;
-    uint32_t      src, last_src, last_tgid;
-    int           ldu_played;
-    uint32_t      last_voice_tick;
-    int           ui_dirty;
+    ic9700_isr_ring_t isr_ring;
+    p25_demod         demod;
+    p25_rx            rx;
+    imbe_decoder      imbe;
+    if6_demod_t       if6;
+    dv_pcm_fifo_t     pcm;
+    dv_cfg_t          cfg;
+    int               isr_ok;
+    uint32_t          frames, voice_frames;
+    uint16_t          nac, tgid;
+    uint32_t          src, last_src, last_tgid;
+    int               ldu_played;
+    uint32_t          last_voice_tick;
+    int               ui_dirty;
 } p25_state_t;
 
 static p25_state_t *S;
@@ -52,7 +54,6 @@ static void on_p25_dibit(void *ctx, int dibit) {
     }
     int duid = p25_rx_dibit(&S->rx, (uint8_t)dibit);
 
-    /* Stream IMBE voice frames as soon as each 20 ms frame finishes inside LDU1/LDU2 */
     int avail = p25_rx_ldu_frames(&S->rx);
     if (avail > 0) {
         while (S->ldu_played < avail && S->ldu_played < 9) {
@@ -88,19 +89,19 @@ static void on_p25_dibit(void *ctx, int dibit) {
     }
 }
 
-static void refresh_ui(uint32_t dma_blks, int32_t peak) {
+static void refresh_ui(uint32_t blks, uint32_t drops, int32_t peak) {
     char line[64];
     struct icap_radio rs;
     memset(&rs, 0, sizeof(rs));
     icap_radio_state(&rs);
 
-    icap_set_line(0, "P25 Ph1 RX v1.1 (IC-9700)");
-    mini_snprintf(line, sizeof(line), "F:%u.%03u MHz %s %s",
+    icap_set_line(0, "P25 Ph1 RX v1.2 (IC-9700)");
+    mini_snprintf(line, sizeof(line), "F:%u.%03u %s %s",
                   rs.freq_hz / 1000000u, (rs.freq_hz / 1000u) % 1000u,
-                  ic9700_ssif_rx_channels[S->cfg.ssif_idx].name,
+                  S->isr_ok ? "ISR:OK" : "POLL",
                   S->cfg.mode_base ? "B24" : "IF6k");
     icap_set_line(1, line);
-    mini_snprintf(line, sizeof(line), "DMA:%u PK:%d HP:%s", dma_blks, peak, S->cfg.audio_en ? "ON" : "OFF");
+    mini_snprintf(line, sizeof(line), "BLK:%u DRP:%u PK:%d", blks, drops, peak);
     icap_set_line(2, line);
     mini_snprintf(line, sizeof(line), "SYNC:%u DUID:%u VOIX:%u", S->demod.syncs, S->frames, S->voice_frames);
     icap_set_line(3, line);
@@ -132,46 +133,64 @@ int app_main(const struct icap_svc *svc) {
     S = (p25_state_t *)icap_heap();
     memset(S, 0, sizeof(*S));
     dv_load_cfg("P25.CFG", &S->cfg);
+    int inv = (S->cfg.invert == 1) ? 1 : 0;
     dv_pcm_init(&S->pcm);
-    if6_demod_init(&S->if6, S->cfg.invert);
+    if6_demod_init(&S->if6, inv);
     p25_demod_init(&S->demod, on_p25_dibit, (void *)0);
     p25_rx_init(&S->rx, P25_NAC_ANY);
     imbe_dec_init(&S->imbe);
     S->ui_dirty = 1;
 
+    if (S->cfg.ssif_idx == IC9700_CH_SSIF3) {
+        S->isr_ok = ic9700_isr_tap_install(&S->isr_ring, S->cfg.chan_r);
+    }
+
     int prev_half = ic9700_rx_half(S->cfg.ssif_idx);
-    uint32_t dma_blks = 0;
+    uint32_t poll_blks = 0;
     int32_t peak = 0;
     uint32_t last_ui = icap_ticks();
 
-    refresh_ui(0, 0);
+    refresh_ui(0, 0, 0);
 
     while (!icap_should_stop()) {
         dv_pcm_drain(&S->pcm, S->cfg.audio_en);
-        int cur_half = ic9700_rx_half(S->cfg.ssif_idx);
-        if (cur_half >= 0 && cur_half != prev_half) {
-            prev_half = cur_half;
-            dma_blks++;
-            const volatile int32_t *dma = ic9700_rx_buf(S->cfg.ssif_idx, cur_half);
-            int16_t raw24[IC9700_HALF_24K], disc24[IC9700_HALF_24K];
-            int32_t pk = ic9700_extract_24k(dma, S->cfg.chan_r ? 1 : 0, raw24);
-            if (pk > peak) peak = pk;
-            if (S->cfg.mode_base) {
-                for (int k = 0; k < 36; k++) disc24[k] = (int16_t)(S->cfg.invert ? -raw24[k] : raw24[k]);
-            } else {
-                if6_demod_block36(&S->if6, raw24, disc24);
+        int16_t raw24[IC9700_HALF_24K], disc24[IC9700_HALF_24K];
+        int got = 0;
+        if (S->isr_ok) {
+            for (int n = 0; n < 8 && ic9700_isr_ring_pop36(&S->isr_ring, raw24, &peak); n++) {
+                got = 1;
+                if (S->cfg.mode_base) {
+                    for (int k = 0; k < 36; k++) disc24[k] = (int16_t)(inv ? -raw24[k] : raw24[k]);
+                } else {
+                    if6_demod_block36(&S->if6, raw24, disc24);
+                }
+                p25_demod_samples(&S->demod, disc24, 36);
+                dv_pcm_drain(&S->pcm, S->cfg.audio_en);
             }
-            p25_demod_samples(&S->demod, disc24, 36);
-            dv_pcm_drain(&S->pcm, S->cfg.audio_en);
+        } else {
+            int cur_half = ic9700_rx_half(S->cfg.ssif_idx);
+            if (cur_half >= 0 && cur_half != prev_half) {
+                prev_half = cur_half; poll_blks++; got = 1;
+                const volatile int32_t *dma = ic9700_rx_buf(S->cfg.ssif_idx, cur_half);
+                int32_t pk = ic9700_extract_24k(dma, S->cfg.chan_r ? 1 : 0, raw24);
+                if (pk > peak) peak = pk;
+                if (S->cfg.mode_base) {
+                    for (int k = 0; k < 36; k++) disc24[k] = (int16_t)(inv ? -raw24[k] : raw24[k]);
+                } else {
+                    if6_demod_block36(&S->if6, raw24, disc24);
+                }
+                p25_demod_samples(&S->demod, disc24, 36);
+                dv_pcm_drain(&S->pcm, S->cfg.audio_en);
+            }
         }
         uint32_t now = icap_ticks();
         if (S->ui_dirty || (uint32_t)(now - last_ui) >= 500u) {
-            refresh_ui(dma_blks, peak);
-            peak = 0;
-            S->ui_dirty = 0;
-            last_ui = now;
+            refresh_ui(S->isr_ok ? S->isr_ring.blocks : poll_blks,
+                       S->isr_ok ? S->isr_ring.drops : 0u, peak);
+            peak = 0; S->ui_dirty = 0; last_ui = now;
         }
-        icap_yield();
+        if (!got) icap_yield();
     }
+    if (S->isr_ok) ic9700_isr_tap_uninstall();
     return 0;
 }

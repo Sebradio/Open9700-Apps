@@ -246,12 +246,80 @@ static inline void dv_pcm_drain(dv_pcm_fifo_t *f, int audio_en) {
     }
 }
 
+/* ---- Zero-drop ISR ring buffer for SSIF3_RX (4096 samples = 170 ms @ 24 kHz) ---- */
+#define IC9700_ISR_RING_SIZE   4096u
+#define IC9700_SSIF3_HOOK_ADDR 0x200E72A0u
+#define IC9700_SSIF3_ORIG_INSN 0xE51F01CCu  /* ldr r0, [pc, #-460] -> 0x204811AB */
+
+typedef struct {
+    int16_t           buf[IC9700_ISR_RING_SIZE]; /* +0x0000 (8192 bytes) */
+    volatile uint32_t wr;                        /* +0x2000 */
+    volatile uint32_t rd;                        /* +0x2004 */
+    volatile uint32_t blocks;                    /* +0x2008 */
+    volatile uint32_t drops;                     /* +0x200C */
+    volatile uint32_t lane;                      /* +0x2010 (0=L, 1=R) */
+} ic9700_isr_ring_t;
+
+extern volatile ic9700_isr_ring_t *ic9700_isr_ring_ptr;
+extern void ic9700_ssif3_tap_trampoline(void);
+extern void ic9700_patch_code_word(uint32_t addr, uint32_t word);
+
+#ifdef ICAP_H
+static inline int ic9700_isr_tap_install(ic9700_isr_ring_t *ring, int lane) {
+    if (*(volatile uint32_t *)(uintptr_t)IC9700_SSIF3_HOOK_ADDR != IC9700_SSIF3_ORIG_INSN) {
+        return 0; /* firmware mismatch: refuse safely */
+    }
+    ring->wr = ring->rd = ring->blocks = ring->drops = 0;
+    ring->lane = lane ? 1u : 0u;
+    ic9700_isr_ring_ptr = ring;
+    __asm__ volatile ("dmb sy" ::: "memory");
+
+    int32_t diff = (int32_t)((uintptr_t)&ic9700_ssif3_tap_trampoline - (IC9700_SSIF3_HOOK_ADDR + 8u));
+    if (diff < -33554432 || diff > 33554428) {
+        ic9700_isr_ring_ptr = (ic9700_isr_ring_t *)0;
+        return 0;
+    }
+    uint32_t bl_insn = 0xEB000000u | (((uint32_t)diff >> 2) & 0x00FFFFFFu);
+    ic9700_patch_code_word(IC9700_SSIF3_HOOK_ADDR, bl_insn);
+    return 1;
+}
+
+static inline void ic9700_isr_tap_uninstall(void) {
+    if (*(volatile uint32_t *)(uintptr_t)IC9700_SSIF3_HOOK_ADDR != IC9700_SSIF3_ORIG_INSN) {
+        ic9700_patch_code_word(IC9700_SSIF3_HOOK_ADDR, IC9700_SSIF3_ORIG_INSN);
+    }
+    ic9700_isr_ring_ptr = (ic9700_isr_ring_t *)0;
+    __asm__ volatile ("dmb sy" ::: "memory");
+    icap_sleep_ms(10);
+}
+
+static inline int ic9700_isr_ring_pop36(ic9700_isr_ring_t *ring, int16_t out36[36], int32_t *peak_io) {
+    uint32_t wr = ring->wr;
+    uint32_t rd = ring->rd;
+    uint32_t avail = (wr - rd) & (IC9700_ISR_RING_SIZE - 1u);
+    if (avail < 36u) return 0;
+    __asm__ volatile ("dmb sy" ::: "memory");
+    int32_t pk = peak_io ? *peak_io : 0;
+    for (int k = 0; k < 36; k++) {
+        int16_t s = ring->buf[rd];
+        rd = (rd + 1u) & (IC9700_ISR_RING_SIZE - 1u);
+        out36[k] = s;
+        int32_t a = s < 0 ? -s : s;
+        if (a > pk) pk = a;
+    }
+    __asm__ volatile ("dmb sy" ::: "memory");
+    ring->rd = rd;
+    if (peak_io) *peak_io = pk;
+    return 1;
+}
+#endif
+
 /* ---- Shared CFG parser for DMR/NXDN/YSF/P25 ---- */
 typedef struct {
     int ssif_idx;   /* default IC9700_CH_SSIF3 */
     int chan_r;     /* 0 = L, 1 = R */
     int mode_base;  /* 0 = if6 @ 24k, 1 = base24 */
-    int invert;     /* 0 or 1 */
+    int invert;     /* -1 = auto (default), 0 = normal, 1 = inverted */
     int slot_mask;  /* DMR: 0=both, 1=TS1, 2=TS2 */
     int nxdn96;     /* NXDN: 0=4800, 1=9600 */
     int audio_en;   /* 1 = speaker output ON */
@@ -274,7 +342,7 @@ static inline void dv_load_cfg(const char *fname, dv_cfg_t *c) {
     c->ssif_idx  = IC9700_CH_SSIF3;
     c->chan_r    = 0;
     c->mode_base = 0;
-    c->invert    = 0;
+    c->invert    = -1; /* auto polarity by default */
     c->slot_mask = 0;
     c->nxdn96    = 0;
     c->audio_en  = 1;
@@ -308,7 +376,8 @@ static inline void dv_load_cfg(const char *fname, dv_cfg_t *c) {
         } else if (dv_starts_with(line, "mode=")) {
             c->mode_base = dv_starts_with(line + 5, "base") ? 1 : 0;
         } else if (dv_starts_with(line, "invert=")) {
-            c->invert = dv_parse_int(line + 7) ? 1 : 0;
+            if (dv_starts_with(line + 7, "auto")) c->invert = -1;
+            else c->invert = dv_parse_int(line + 7) ? 1 : 0;
         } else if (dv_starts_with(line, "slot=")) {
             int sl = dv_parse_int(line + 5);
             if (sl >= 0 && sl <= 2) c->slot_mask = sl;

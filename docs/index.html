@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>IC-9700 Digital Apps v1.1 by F4JGF — Installation carte SD</title>
+<title>IC-9700 Digital Apps v1.2 by F4JGF — Installation carte SD</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -157,22 +157,21 @@
 <body>
 <div class="wrap">
   <header>
-    <div class="badge">v1.1 · IC-9700 E 1.50 · Firmware SQ6EMM 20261119v14 · 100 % Carte SD</div>
+    <div class="badge">v1.2 · IC-9700 E 1.50 · Firmware SQ6EMM 20261119v14 · 100 % Carte SD</div>
     <h1>IC-9700 Digital Apps <span style="color:var(--accent)">by F4JGF</span></h1>
     <p>Réception DMR, NXDN, C4FM (YSF) et P25 avec voix sur le haut-parleur du poste — zéro flashage.</p>
   </header>
 
   <div class="note">
-    <strong>Nouveautés v1.1 (calibré sur votre vrai IC-9700 !) :</strong>
-    correction de <code>DMR.APP: too big</code> (buffers déplacés dans le heap 244 Ko),
-    démodulateur FI calibré sur <strong>6 kHz @ 24 kHz</strong> (mesuré sur <code>DVRAW.BIN</code>),
-    voix AMBE+2 / IMBE vers le haut-parleur interne (<code>SSIF3_TX</code> validé),
-    et ajout de <strong>NXDN</strong>, <strong>C4FM (YSF)</strong> et <strong>P25</strong> !
+    <strong>Nouveautés v1.2 (capture zéro-perte !) :</strong>
+    tampon circulaire 170 ms directement dans l'interruption matérielle <code>SSIF3_RX</code> (<code>ISR:OK</code>, <code>DRP:0</code> — plus aucune coupure DMA ni déchirure cache pendant le rafraîchissement de l'écran),
+    <strong>auto-polarité DMR</strong> automatique (<code>invert=auto</code>),
+    et sélection directe via le bouton <strong><code>MODE › RTTY</code></strong> du poste après redémarrage !
   </div>
 
   <!-- ETAPE 1 : INSTALLATION CARTE SD -->
   <div class="card">
-    <h2><span class="step-num">1</span> Installer le pack v1.1 sur la carte SD</h2>
+    <h2><span class="step-num">1</span> Installer le pack v1.2 sur la carte SD</h2>
     <div class="modes">
       <div class="mode-pill"><strong>DMR.APP</strong>4FSK + AMBE+2<br>CC / TS / TG / SRC</div>
       <div class="mode-pill"><strong>NXDN.APP</strong>NXDN48 / 96 + AMBE+2<br>RAN / TG / SRC</div>
@@ -183,8 +182,8 @@
       Insérez la carte SD de l'IC-9700 dans votre PC, cliquez sur le bouton bleu et choisissez la carte SD (copie automatique dans <code>\IC-9700\Apps\</code> sans toucher aux fichiers SQ6EMM).
     </p>
     <div class="btn-row">
-      <button class="btn-primary" id="btnInstallSD">💾 Installer le pack v1.1 sur ma carte SD (1 clic)</button>
-      <a class="btn btn-sec" href="apps/IC9700-DigitalApps-F4JGF.zip" download>📦 Télécharger le ZIP v1.1</a>
+      <button class="btn-primary" id="btnInstallSD">💾 Installer le pack v1.2 sur ma carte SD (1 clic)</button>
+      <a class="btn btn-sec" href="apps/IC9700-DigitalApps-F4JGF.zip" download>📦 Télécharger le ZIP v1.2</a>
     </div>
     <div class="btn-row" style="margin-top:8px;">
       <a class="btn btn-sec" href="apps/DMR.APP" download>DMR.APP</a>
@@ -203,8 +202,8 @@
       <li>Remettez la carte SD dans l'IC-9700 et redémarrez le poste (power-cycle).</li>
       <li>Vérifiez <strong>MENU › SET › Connectors › LAN AF/IF Output = <code>IF</code></strong> et <strong>NR = OFF</strong>.</li>
       <li>Mettez le poste en mode <strong>FM</strong> sur un relais ou signal actif (DMR, C4FM/YSF, NXDN ou P25). <em>(Astuce : baissez le volume AF ou fermez le squelch FM si le souffle FM gêne, la voix numérique passe directement par le canal lecture vocale du poste.)</em></li>
-      <li>Lancez l'application souhaitée dans <strong>MENU › SET › Apps › <code>DMR</code> / <code>NXDN</code> / <code>C4FM</code> / <code>P25</code></strong> (ou via le bouton mode RTTY).</li>
-      <li>Si en DMR les compteurs <code>DMA</code> et <code>PK</code> bougent mais <code>SYNC</code> reste à 0 sur un signal fort, essayez <code>invert=1</code> dans <code>\IC-9700\Apps\DMR.CFG</code>.</li>
+      <li>Lancez le mode directement via le bouton <strong>MODE › RTTY</strong> (qui fait défiler <code>RTTY → RTTY-R → DMR → NXDN → C4FM → P25</code>) ou via <strong>MENU › SET › Apps</strong>.</li>
+      <li>Vérifiez que l'écran affiche <code>ISR:OK</code> et <code>DRP:0</code> : dès qu'une station numérique émet, <code>SYNC</code> monte et la voix sort sur le haut-parleur (en DMR, l'auto-polarité bascule toute seule entre <code>INV:0</code> et <code>INV:1</code>).</li>
     </ol>
   </div>
 
@@ -273,7 +272,7 @@ document.getElementById('btnInstallSD').addEventListener('click', async () => {
     const dir = await window.showDirectoryPicker({ mode: 'readwrite' });
     const appsDir = await resolveAppsDir(dir, true);
 
-    let log = 'Installation pack v1.1 dans \\IC-9700\\Apps\\ :\n';
+    let log = 'Installation pack v1.2 dans \\IC-9700\\Apps\\ :\n';
     for (const f of FILES) {
       const resp = await fetch(f.url, { cache: 'no-store' });
       if (!resp.ok) throw new Error('Impossible de charger ' + f.name + ' (HTTP ' + resp.status + ')');
